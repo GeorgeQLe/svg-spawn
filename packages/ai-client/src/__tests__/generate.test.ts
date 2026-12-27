@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ok, type SvgStructuredSummary, type AnimationPlan } from '@svg-spawn/core';
-import { MockAiClient } from '../gemini/client.js';
-import { generateAnimationPlan } from '../generate.js';
+import { MockAiClient, generateAnimationPlan } from '../index.js';
 
 const mockSummary: SvgStructuredSummary = {
   viewBox: '0 0 100 100',
