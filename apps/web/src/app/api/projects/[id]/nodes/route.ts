@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
-import { getProject, getNodesByProject, createNode, createJob } from '@/lib/db/store';
+import { getProjectForUser } from '@/lib/project-access';
+import { getNode, getNodesByProject, createNode, createJob } from '@/lib/db/store';
 import { checkCredits } from '@/lib/billing/credits';
 import { jobQueue } from '@/lib/jobs/job-queue';
 import { requireSession } from '@/lib/auth';
@@ -18,7 +19,7 @@ export async function GET(
     if (sessionOrRes instanceof NextResponse) return sessionOrRes;
 
     const { id } = await params;
-    const project = await getProject(id);
+    const project = await getProjectForUser(id, sessionOrRes.user.id);
     if (!project) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
@@ -47,7 +48,7 @@ export async function POST(
     if (sessionOrRes instanceof NextResponse) return sessionOrRes;
 
     const { id: projectId } = await params;
-    const project = await getProject(projectId);
+    const project = await getProjectForUser(projectId, sessionOrRes.user.id);
     if (!project) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
@@ -60,6 +61,15 @@ export async function POST(
     }
 
     // Check credits
+    if (parentNodeId !== undefined) {
+      const parent = typeof parentNodeId === 'string' && parentNodeId.length > 0
+        ? await getNode(parentNodeId)
+        : undefined;
+      if (!parent || parent.projectId !== projectId) {
+        return NextResponse.json({ error: 'Parent node not found' }, { status: 404 });
+      }
+    }
+
     const creditStatus = await checkCredits(project.workspaceId);
     if (!creditStatus.hasCredits) {
       return NextResponse.json(

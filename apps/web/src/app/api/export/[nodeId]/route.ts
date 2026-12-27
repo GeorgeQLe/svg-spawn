@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getNode } from '@/lib/db/store';
+import { getNodeForUser } from '@/lib/project-access';
 import { requireSession } from '@/lib/auth';
 
 /**
@@ -15,7 +15,7 @@ export async function GET(
     if (sessionOrRes instanceof NextResponse) return sessionOrRes;
 
     const { nodeId } = await params;
-    const node = await getNode(nodeId);
+    const node = await getNodeForUser(nodeId, sessionOrRes.user.id);
 
     if (!node) {
       return NextResponse.json({ error: 'Node not found' }, { status: 404 });
