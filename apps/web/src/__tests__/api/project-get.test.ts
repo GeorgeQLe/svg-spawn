@@ -1,3 +1,4 @@
+import { seedWorkspace } from './workspace-fixtures';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { NextResponse } from 'next/server';
 import { DEV_SESSION, makePipelineResult, VALID_SVG } from './helpers';
@@ -33,6 +34,7 @@ function makeRequest(): Request {
 describe('GET /api/projects/[id]', () => {
   beforeEach(async () => {
     await resetStore();
+    await seedWorkspace();
     vi.clearAllMocks();
     mockRequireSession.mockResolvedValue(DEV_SESSION);
   });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getNodeForUser } from '@/lib/project-access';
 import { getJob } from '@/lib/db/store';
 import { requireSession } from '@/lib/auth';
 
@@ -19,7 +20,7 @@ export async function GET(
     const { id } = await params;
     const job = await getJob(id);
 
-    if (!job) {
+    if (!job || !(await getNodeForUser(job.nodeId, sessionOrRes.user.id))) {
       return NextResponse.json({ error: 'Job not found' }, { status: 404 });
     }
 

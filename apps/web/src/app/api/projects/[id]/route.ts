@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getProject } from '@/lib/db/store';
+import { getProjectForUser } from '@/lib/project-access';
 import { serializeSvg } from '@svg-spawn/svg-pipeline';
 import { requireSession } from '@/lib/auth';
 
@@ -16,7 +16,7 @@ export async function GET(
     if (sessionOrRes instanceof NextResponse) return sessionOrRes;
 
     const { id } = await params;
-    const project = await getProject(id);
+    const project = await getProjectForUser(id, sessionOrRes.user.id);
 
     if (!project) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });

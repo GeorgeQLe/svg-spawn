@@ -1,3 +1,4 @@
+import { seedJobNode } from './workspace-fixtures';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { NextResponse } from 'next/server';
 import { DEV_SESSION } from './helpers';
@@ -28,6 +29,7 @@ function makeRequest(): Request {
 describe('GET /api/jobs/[id]', () => {
   beforeEach(async () => {
     await resetStore();
+    await seedJobNode();
     vi.clearAllMocks();
     mockRequireSession.mockResolvedValue(DEV_SESSION);
   });
