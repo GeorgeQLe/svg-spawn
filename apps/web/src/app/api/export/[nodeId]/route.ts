@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getNode } from '@/lib/db/store';
-import { portableSvg } from '@/lib/portable-svg';
 import { requireSession } from '@/lib/auth';
+import { portableSvg } from '@/lib/portable-svg';
 
 /**
  * GET /api/export/[nodeId]
