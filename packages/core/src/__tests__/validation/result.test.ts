@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ok, err, isOk, isErr, unwrap, mapResult, type Result } from '../../validation/result.js';
+import { ok, err, isOk, isErr, unwrap, mapResult, type Result } from '../../index.js';
 
 describe('Result utilities', () => {
   describe('ok()', () => {

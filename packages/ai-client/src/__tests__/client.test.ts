@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ok, err } from '@svg-spawn/core';
-import { MockAiClient, GeminiClient } from '../gemini/client.js';
-import { AiError } from '../errors.js';
+import { MockAiClient, GeminiClient, AiError } from '../index.js';
 
 describe('MockAiClient', () => {
   it('returns queued responses in order', async () => {

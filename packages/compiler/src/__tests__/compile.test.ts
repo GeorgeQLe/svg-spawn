@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compile } from '../compile.js';
+import { compile } from '../index.js';
 import {
   createTestDocument,
   createFadePlan,

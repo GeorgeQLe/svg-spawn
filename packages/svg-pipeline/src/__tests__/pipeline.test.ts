@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { processSvg } from '../pipeline.js';
-import { ComplexityExceeded } from '../errors.js';
+import { processSvg, ComplexityExceeded } from '../index.js';
 import type { SvgElement } from '@svg-spawn/core';
 
 const FIXTURES = join(import.meta.dirname, 'fixtures');
