@@ -41,7 +41,7 @@ describe('GET /api/export/[nodeId]', () => {
       projectId: 'proj-1',
       prompt: 'Make it bounce',
       status: 'completed',
-      animatedSvg: '<svg xmlns="http://www.w3.org/2000/svg"><circle r="40"/></svg>',
+      animatedSvg: '<svg xmlns="http://www.w3.org/2000/svg"><circle r="40" OnLoad="unused"/></svg>',
       createdAt: now,
     });
 
@@ -55,7 +55,7 @@ describe('GET /api/export/[nodeId]', () => {
     expect(res.headers.get('Content-Disposition')).toContain('animated-node-1.svg');
 
     const text = await res.text();
-    expect(text).toBe('<svg xmlns="http://www.w3.org/2000/svg"><circle r="40"/></svg>');
+    expect(text.replace(/>\s+</g, '><')).toBe('<svg xmlns="http://www.w3.org/2000/svg"><circle r="40"/></svg>');
   });
 
   it('should return 404 when node not found', async () => {

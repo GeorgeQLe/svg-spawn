@@ -1,5 +1,7 @@
 'use client';
 
+import { SvgFrame } from '@/components/preview/svg-frame';
+
 import { useCallback } from 'react';
 import type { NodeStatus } from '../graph/generation-node-card';
 
@@ -136,8 +138,9 @@ export function NodeDetailPanel({
               data-testid="node-detail-preview"
               className="mt-1 flex items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-white p-2"
               style={{ minHeight: '200px' }}
-              dangerouslySetInnerHTML={{ __html: node.animatedSvg }}
-            />
+            >
+              <SvgFrame source={node.animatedSvg} height={220} />
+            </div>
           </div>
         )}
 

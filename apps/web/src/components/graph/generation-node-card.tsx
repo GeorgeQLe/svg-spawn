@@ -1,5 +1,7 @@
 'use client';
 
+import { SvgFrame } from '@/components/preview/svg-frame';
+
 import { useCallback } from 'react';
 
 export type NodeStatus = 'idle' | 'generating' | 'completed' | 'failed';
@@ -84,8 +86,9 @@ export function GenerationNodeCard({
         <div
           data-testid={`node-thumbnail-${id}`}
           className="mb-2 flex h-24 items-center justify-center overflow-hidden rounded border border-gray-100 bg-gray-50"
-          dangerouslySetInnerHTML={{ __html: animatedSvg }}
-        />
+        >
+          <SvgFrame source={animatedSvg} height={86} />
+        </div>
       )}
 
       {/* Generating placeholder */}

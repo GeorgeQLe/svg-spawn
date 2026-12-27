@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getNodeForUser } from '@/lib/project-access';
 import { requireSession } from '@/lib/auth';
+import { portableSvg } from '@/lib/portable-svg';
 
 /**
  * GET /api/export/[nodeId]
@@ -28,7 +29,12 @@ export async function GET(
       );
     }
 
-    return new NextResponse(node.animatedSvg, {
+    const svg = portableSvg(node.animatedSvg);
+    if (!svg) {
+      return NextResponse.json({ error: 'Invalid SVG document' }, { status: 422 });
+    }
+
+    return new NextResponse(svg, {
       status: 200,
       headers: {
         'Content-Type': 'image/svg+xml',

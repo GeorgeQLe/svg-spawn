@@ -1,3 +1,4 @@
+import { decodeXML } from 'entities';
 import { XMLParser } from 'fast-xml-parser';
 import type { SvgElement } from '@svg-spawn/core';
 import { type Result, ok, err } from '@svg-spawn/core';
@@ -17,6 +18,7 @@ const parserOptions = {
   preserveOrder: true,
   trimValues: true,
   processEntities: false,
+  parseTagValue: false,
   // Disable DTD / external entity processing for security
   ignorePiTags: true,
 };
@@ -45,7 +47,7 @@ function fxpNodeToSvgElement(node: FxpNode): SvgElement | null {
   for (const [key, value] of Object.entries(rawAttrs)) {
     // Remove the '@_' prefix that fast-xml-parser adds
     const attrName = key.startsWith('@_') ? key.slice(2) : key;
-    attributes[attrName] = String(value);
+    attributes[attrName] = decodeXML(String(value));
   }
 
   const children: SvgElement[] = [];
@@ -58,7 +60,7 @@ function fxpNodeToSvgElement(node: FxpNode): SvgElement | null {
       if ('#text' in child) {
         const txt = child['#text'];
         if (typeof txt === 'string' || typeof txt === 'number') {
-          textContent = (textContent ?? '') + String(txt);
+          textContent = (textContent ?? '') + decodeXML(String(txt));
         }
         continue;
       }
@@ -84,6 +86,9 @@ function fxpNodeToSvgElement(node: FxpNode): SvgElement | null {
  */
 export function parseSvg(svgString: string): Result<SvgElement, ParseError> {
   try {
+    if (/<!DOCTYPE\b|<!ENTITY\b/i.test(svgString)) {
+      return err(new ParseError('Document type declarations are not supported'));
+    }
     const parser = new XMLParser(parserOptions);
     const parsed: FxpNode[] = parser.parse(svgString);
 

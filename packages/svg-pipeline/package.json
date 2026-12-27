@@ -20,9 +20,12 @@
   },
   "dependencies": {
     "@svg-spawn/core": "workspace:*",
+    "css-tree": "^3.2.1",
+    "entities": "6.0.1",
     "fast-xml-parser": "^4.5.0"
   },
   "devDependencies": {
+    "@types/css-tree": "^2.3.11",
     "typescript": "^5.5.0",
     "vitest": "^2.0.0"
   }
