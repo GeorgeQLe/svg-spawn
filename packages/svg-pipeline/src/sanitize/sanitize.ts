@@ -1,148 +1,96 @@
 import type { SvgElement } from '@svg-spawn/core';
 import { type Result, ok, err } from '@svg-spawn/core';
 import { SanitizationError } from '../errors.js';
-import { ALLOWED_ELEMENTS, FORBIDDEN_ELEMENTS, isAllowedAttribute } from './allowlist.js';
+import { ALLOWED_ELEMENTS, isAllowedAttribute } from './allowlist.js';
+import { fragment, safeCss } from './css.js';
 
-/**
- * Patterns for detecting dangerous URI schemes.
- */
-const JAVASCRIPT_URI_RE = /^\s*javascript\s*:/i;
-const DATA_TEXT_HTML_RE = /^\s*data\s*:\s*text\/html/i;
-const ALLOWED_DATA_URI_RE = /^\s*data\s*:\s*image\/(png|jpeg|gif|svg\+xml|webp)/i;
+const rasterImage = /^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/]+={0,2}$/i;
+const animationTargets = new Set([
+  'x',
+  'y',
+  'x1',
+  'x2',
+  'y1',
+  'y2',
+  'width',
+  'height',
+  'rx',
+  'ry',
+  'r',
+  'cx',
+  'cy',
+  'd',
+  'points',
+  'transform',
+  'opacity',
+  'fill',
+  'fill-opacity',
+  'stroke',
+  'stroke-width',
+  'stroke-opacity',
+  'stroke-dashoffset',
+  'stroke-dasharray',
+  'color',
+  'visibility',
+  'stop-color',
+  'stop-opacity',
+  'offset',
+  'font-size',
+]);
+const namespaces: Record<string, string> = {
+  xmlns: 'http://www.w3.org/2000/svg',
+  'xmlns:svg': 'http://www.w3.org/2000/svg',
+  'xmlns:xlink': 'http://www.w3.org/1999/xlink',
+};
 
-/**
- * Check if an href/xlink:href value is safe.
- */
-function isSafeHref(value: string): boolean {
-  const trimmed = value.trim();
-
-  // Internal references are always safe
-  if (trimmed.startsWith('#')) {
-    return true;
+function keepAttribute(tag: string, key: string, raw: string): boolean {
+  if (!isAllowedAttribute(key)) return false;
+  const value = raw.trim();
+  if (key.startsWith('xmlns')) return namespaces[key] === value;
+  if (key === 'href' || key === 'xlink:href') {
+    return fragment.test(value) || (tag === 'image' && rasterImage.test(value));
   }
-
-  // Reject javascript: URIs
-  if (JAVASCRIPT_URI_RE.test(trimmed)) {
-    return false;
+  if (key === 'style') return safeCss(value, 'declarationList');
+  if (key.startsWith('data-') || key.startsWith('aria-')) return true;
+  // Check presentation attributes as well as animated values. Path geometry
+  // and numeric lists without functions do not need a CSS parse.
+  if (/[\\(]/.test(value) || value.includes('/*')) {
+    return value.split(';').every((part) => safeCss(part, 'value'));
   }
-
-  // For data: URIs, only allow image types
-  if (trimmed.startsWith('data:')) {
-    if (DATA_TEXT_HTML_RE.test(trimmed)) {
-      return false;
-    }
-    if (ALLOWED_DATA_URI_RE.test(trimmed)) {
-      return true;
-    }
-    // Reject other data: URI types
-    return false;
-  }
-
-  // Allow regular URLs (http, https, relative)
   return true;
 }
 
-/**
- * Sanitize a single element's attributes, removing disallowed ones.
- * Returns a list of violation descriptions.
- */
-function sanitizeAttributes(
-  element: SvgElement,
-  violations: string[],
-): Record<string, string> {
-  const sanitized: Record<string, string> = {};
-
-  for (const [key, value] of Object.entries(element.attributes)) {
-    // Strip event handlers (on*)
-    if (key.startsWith('on')) {
-      violations.push(`Stripped event handler attribute "${key}" from <${element.tagName}>`);
-      continue;
-    }
-
-    // Check href/xlink:href for dangerous values
-    if (key === 'href' || key === 'xlink:href') {
-      if (!isSafeHref(value)) {
-        violations.push(
-          `Stripped unsafe href value "${value}" from <${element.tagName}>`,
-        );
-        continue;
-      }
-    }
-
-    // Check style attribute for javascript:
-    if (key === 'style' && JAVASCRIPT_URI_RE.test(value)) {
-      violations.push(
-        `Stripped style with javascript: URI from <${element.tagName}>`,
-      );
-      continue;
-    }
-
-    // Check if attribute is in the allowlist
-    if (!isAllowedAttribute(key)) {
-      // Silently skip non-allowed attributes (don't log as violation)
-      continue;
-    }
-
-    sanitized[key] = value;
+function keepElement(element: SvgElement): boolean {
+  const { tagName, attributes } = element;
+  if (!ALLOWED_ELEMENTS.has(tagName)) return false;
+  if (tagName === 'style') {
+    return !element.children.length && safeCss(element.textContent ?? '', 'stylesheet');
   }
-
-  return sanitized;
+  if (tagName === 'animate' || tagName === 'set') {
+    return animationTargets.has(attributes.attributeName ?? '');
+  }
+  if (tagName === 'animateTransform') return attributes.attributeName === 'transform';
+  if (tagName === 'animateMotion') return !attributes.attributeName;
+  return true;
 }
 
-/**
- * Recursively sanitize an SvgElement tree.
- * Removes forbidden elements, strips dangerous attributes and URIs.
- */
-function sanitizeElement(
-  element: SvgElement,
-  violations: string[],
-): SvgElement {
-  // Sanitize attributes
-  const attributes = sanitizeAttributes(element, violations);
-
-  // Recursively process children, filtering out forbidden elements
-  const children: SvgElement[] = [];
-  for (const child of element.children) {
-    if (FORBIDDEN_ELEMENTS.has(child.tagName)) {
-      violations.push(`Stripped forbidden element <${child.tagName}>`);
-      continue;
-    }
-
-    if (!ALLOWED_ELEMENTS.has(child.tagName)) {
-      violations.push(`Stripped unknown element <${child.tagName}>`);
-      continue;
-    }
-
-    children.push(sanitizeElement(child, violations));
-  }
-
+function sanitizeElement(element: SvgElement): SvgElement {
+  const attributes = Object.fromEntries(
+    Object.entries(element.attributes).filter(([key, value]) =>
+      keepAttribute(element.tagName, key, value),
+    ),
+  );
   return {
     ...element,
     attributes,
-    children,
+    children: element.children.filter(keepElement).map(sanitizeElement),
   };
 }
 
-/**
- * Sanitize an SVG element tree.
- *
- * Removes:
- * - <script>, <foreignObject>, <iframe> elements
- * - on* event handler attributes
- * - javascript: URIs in href values
- * - data:text/html URIs (allows data:image/png and data:image/jpeg)
- * - Disallowed elements and attributes
- *
- * Returns Result<SvgElement, SanitizationError>.
- */
+/** Accept only a complete SVG document with self-contained resources. */
 export function sanitize(root: SvgElement): Result<SvgElement, SanitizationError> {
-  const violations: string[] = [];
-
-  // The root itself should be <svg>, but check anyway
-  if (FORBIDDEN_ELEMENTS.has(root.tagName)) {
-    return err(new SanitizationError('Root element is forbidden', [root.tagName]));
+  if (root.tagName !== 'svg') {
+    return err(new SanitizationError('Expected an SVG root', [root.tagName]));
   }
-
-  const sanitized = sanitizeElement(root, violations);
-  return ok(sanitized);
+  return ok(sanitizeElement(root));
 }

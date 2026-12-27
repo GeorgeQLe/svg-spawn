@@ -122,13 +122,13 @@ describe('sanitize', () => {
     const use = findElement(result, 'use');
     expect(use).toBeDefined();
     expect(
-      use!.attributes['xlink:href'] === '#mySymbol' ||
-      use!.attributes['href'] === '#mySymbol'
+      use!.attributes['xlink:href'] === '#mySymbol' || use!.attributes['href'] === '#mySymbol',
     ).toBe(true);
   });
 
   it('allows data:image/png in image href', () => {
-    const dataUri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const dataUri =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
     const svg = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
       <image href="${dataUri}" width="100" height="100"/>
     </svg>`;
@@ -146,5 +146,54 @@ describe('sanitize', () => {
     const image = findElement(result, 'image');
     expect(image).toBeDefined();
     expect(image!.attributes).not.toHaveProperty('href');
+  });
+});
+
+describe('portable SVG resources', () => {
+  it('keeps local paint servers, styles and motion', () => {
+    const root = parseAndSanitize(
+      '<svg><style>.a {fill:url(#shade)}</style><rect fill="url(#shade)" style="stroke:rgb(1,2,3)"><animate attributeName="opacity" values="0;1"/></rect></svg>',
+    );
+    expect(root.children[0].tagName).toBe('style');
+    expect(root.children[1].attributes.fill).toBe('url(#shade)');
+    expect(root.children[1].attributes.style).toBeDefined();
+    expect(root.children[1].children[0].tagName).toBe('animate');
+  });
+
+  it('keeps labels and local references after decoding XML once', () => {
+    const root = parseAndSanitize(
+      '<svg><text aria-label="A &amp; B">A &amp; B &#x26; C</text><use href="&#35;symbol"/></svg>',
+    );
+    expect(root.children[0].textContent).toBe('A & B & C');
+    expect(root.children[0].attributes['aria-label']).toBe('A & B');
+    expect(root.children[1].attributes.href).toBe('#symbol');
+  });
+
+  it('omits event attributes and non-local references', () => {
+    const root = parseAndSanitize(
+      '<svg><image OnLoad="unused" href="https://example.invalid/p.png" /><use xlink:href="other.svg#mark"/><image href="DATA:image/svg+xml;base64,AAAA"/></svg>',
+    );
+    for (const child of root.children) expect(child.attributes).toEqual({});
+  });
+
+  it('omits non-local styles and presentation values', () => {
+    const root = parseAndSanitize(
+      '<svg><style>.a{fill:url(other.svg#paint)}</style><rect filter="url(other.svg#x)" style="fill:url(other.svg#x)" fill="red"/></svg>',
+    );
+    expect(root.children).toHaveLength(1);
+    expect(root.children[0].attributes).toEqual({ fill: 'red' });
+  });
+
+  it('limits animated targets and values to the same drawing policy', () => {
+    const root = parseAndSanitize(
+      '<svg><set attributeName="href" to="#a"/><animate attributeName="style"/><animate attributeName="fill" values="red;url(other.svg#x)"/></svg>',
+    );
+    expect(root.children).toHaveLength(1);
+    expect(root.children[0].attributes.values).toBeUndefined();
+  });
+
+  it('requires a document root and rejects document type declarations', () => {
+    expect(sanitize({ tagName: 'g', nodeUid: 'a', attributes: {}, children: [] }).ok).toBe(false);
+    expect(parseSvg('<!DOCTYPE svg><svg/>').ok).toBe(false);
   });
 });

@@ -284,13 +284,13 @@ export const ALLOWED_ATTRIBUTES = new Set([
  */
 export function isAllowedAttribute(attrName: string): boolean {
   // Always reject event handlers
-  if (attrName.startsWith('on')) {
+  if (/^on/i.test(attrName)) {
     return false;
   }
 
   // Allow data-* attributes
   if (attrName.startsWith('data-')) {
-    return true;
+    return /^data-[a-z0-9_.:-]+$/i.test(attrName);
   }
 
   return ALLOWED_ATTRIBUTES.has(attrName);

@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { SvgFrame } from '@/components/preview/svg-frame';
+
+import { useState } from 'react';
 import { Play, Pause, Loader2 } from 'lucide-react';
 
 interface AnimatedPreviewProps {
@@ -13,21 +15,6 @@ const SPEED_OPTIONS = [0.5, 1, 2] as const;
 export function AnimatedPreview({ svgString, isGenerating = false }: AnimatedPreviewProps) {
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState<number>(1);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!containerRef.current) return;
-    const animations = containerRef.current.getAnimations({ subtree: true });
-    for (const anim of animations) {
-      anim.playbackRate = speed;
-      if (isPlaying) {
-        anim.play();
-      } else {
-        anim.pause();
-      }
-    }
-  }, [isPlaying, speed, svgString]);
-
   if (isGenerating) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-gray-700 bg-gray-900/50 p-12">
@@ -48,10 +35,10 @@ export function AnimatedPreview({ svgString, isGenerating = false }: AnimatedPre
   return (
     <div className="flex flex-col gap-3">
       <div
-        ref={containerRef}
-        className="flex items-center justify-center overflow-hidden rounded-xl border border-gray-700 bg-white p-4 [&>svg]:max-h-80 [&>svg]:max-w-full [&>svg]:h-auto [&>svg]:w-auto"
-        dangerouslySetInnerHTML={{ __html: svgString }}
-      />
+        className="flex items-center justify-center overflow-hidden rounded-xl border border-gray-700 bg-white p-4"
+      >
+        <SvgFrame source={svgString} height={320} playing={isPlaying} speed={speed} />
+      </div>
 
       <div className="flex items-center justify-between">
         <button
